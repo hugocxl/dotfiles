@@ -1,3 +1,7 @@
+# The following lines were added by Docker Desktop to add commands to your PATH.
+export PATH="$PATH:/Users/hugo/.docker/bin"
+# End of Docker Desktop section.
+
 # Login shells only: set up PATH once, before .zshrc runs.
 
 # Homebrew (Apple silicon first, Intel fallback)

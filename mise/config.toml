@@ -5,6 +5,8 @@
 node = "lts"
 pnpm = "latest"
 bun = "latest"
+rust = "1.92.0"
+zig = "0.17.0"
 
 [settings]
 # Honour .nvmrc and .node-version files, like nvm did.
