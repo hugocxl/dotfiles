@@ -169,6 +169,14 @@ step_ssh() {
     ok "Commits will be signed"
   fi
 
+  # Let `git log --show-signature` verify this Mac's own signatures
+  local signers="$HOME/.config/git/allowed_signers" email
+  email=$(git config --file "$local_config" user.email 2>/dev/null || true)
+  if [[ -n $email ]] && ! grep -qF "$(cut -d' ' -f2 "$key.pub")" "$signers" 2>/dev/null; then
+    printf '%s %s\n' "$email" "$(cut -d' ' -f1,2 "$key.pub")" >>"$signers"
+  fi
+  [[ -f $signers ]] && git config --file "$local_config" gpg.ssh.allowedSignersFile "$signers"
+
   has gh && gh auth status &>/dev/null || return 0
   # One line per key on GitHub, ending in its type: authentication or signing
   local pub keys title
