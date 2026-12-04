@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Shared helpers, sourced by install.sh and the macos/ scripts.
 # Must stay compatible with the stock macOS bash 3.2 (no associative arrays).
 

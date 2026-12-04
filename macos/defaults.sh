@@ -7,6 +7,7 @@
 # `defaults read > after`, then `diff before after`.
 
 set -uo pipefail
+# shellcheck source=lib/utils.sh
 source "$(dirname "$0")/../lib/utils.sh"
 
 # Stop System Settings from overwriting what we're about to change

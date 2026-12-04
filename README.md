@@ -85,11 +85,11 @@ running it again is safe.
 | `xcode` | Installs the Xcode Command Line Tools, without the GUI prompt |
 | `homebrew` | Installs Homebrew, turns its analytics off, updates it |
 | `packages` | Installs everything in [`Brewfile`](Brewfile) with `brew bundle`. It tries to take over apps you installed by hand, so Homebrew keeps them updated. Then downloads the Yab browser, which isn't on Homebrew, after checking its checksum and signature |
+| `tab` | Installs [Tab](https://github.com/hugocxl/tab), the terminal and agent workspace, from its latest release after checking its checksum and signature. Tab updates itself from then on |
 | `dotfiles` | Links `~/.zshrc`, `~/.zprofile`, `~/.config/mise/config.toml` and `~/.config/yazi/theme.toml`; makes zsh your shell |
 | `git` | Links `~/.config/git/config` and `~/.config/git/ignore`, saves your name and email, logs into GitHub |
 | `ssh` | Creates `~/.ssh/id_ed25519`, stores its passphrase in the keychain, sets git to sign commits with it, uploads it to GitHub for both login and signing |
 | `languages` | Installs Node LTS, pnpm and bun with mise |
-| `muxy` | Copies the Muxy settings from [`muxy/`](muxy) into place, but only files this Mac doesn't have yet |
 | `macos` | Applies [`macos/defaults.sh`](macos/defaults.sh) and [`macos/security.sh`](macos/security.sh), offers pending macOS updates |
 
 ## What it asks you
@@ -107,7 +107,7 @@ The Default column is the answer used with `--yes` or when you just press Enter.
 | `macos` | Apply the macOS defaults? | Y | Answer no to skip all of `defaults.sh` |
 | `macos` | Computer name | Current name | Also sets the network host name |
 | `macos` | Clear all apps pinned to the Dock? | N | Say yes on a new Mac for an empty Dock |
-| `macos` | Use Touch ID for sudo? | Y | Also works inside Muxy |
+| `macos` | Use Touch ID for sudo? | Y | Also works inside Tab and tmux |
 | `macos` | Turn on the firewall? | Y | Includes stealth mode |
 | `macos` | Require your password immediately after the screen locks? | Y | Asks your login password again. Skipped with `--yes` |
 | `macos` | Install pending macOS updates now? | N | Can restart the Mac. Run it last, or later |
@@ -125,9 +125,10 @@ A few things can't be scripted:
    and grant permissions.
 6. **Yab**: open it, then make it the default browser in
    System Settings → Desktop & Dock → Default web browser. macOS doesn't let a script do this.
-7. **Muxy**: open it once. Its settings are already in place. If you use its
-   "open in editor" button, pick your editor in Muxy's settings.
-8. **FileVault**: if the installer warned it's off, turn it on in
+7. **Tab**: open it once and grant the permissions it asks for. To reach this Mac from
+   another one, add it as a server in Tab's settings.
+8. **Claude Code** and **Codex**: run `claude` and `codex` once to sign in.
+9. **FileVault**: if the installer warned it's off, turn it on in
    System Settings → Privacy & Security. Save the recovery key in 1Password.
 
 ## Day to day
@@ -156,7 +157,7 @@ Edit [`Brewfile`](Brewfile), then run `./install.sh packages`.
   list, including apps you installed by hand and still use. Add what you want to
   keep to the Brewfile first.
 - Taps other than Homebrew's own must be trusted, or Homebrew 7 refuses to install
-  from them. Add `trusted: true` to the line, as the Muxy line does.
+  from them. Add `trusted: true` to the line.
 - Save everything currently installed to the Brewfile:
   `brew bundle dump --file=Brewfile --force`. This loses the comments and grouping.
 
@@ -170,19 +171,6 @@ mise use node@22        # pin a version in the current project
 mise use -g node@24     # change the global version (edits mise/config.toml)
 mise ls                 # what's installed
 ```
-
-### Muxy
-
-Muxy's settings are copied, not linked, because Muxy rewrites them while it runs.
-After changing settings in Muxy, save them back to the repo with:
-
-```sh
-cp ~/Library/Application\ Support/Muxy\ 2/{settings,terminal,server}.toml \
-   ~/Library/Application\ Support/Muxy\ 2/ghostty.conf muxy/
-```
-
-Then empty `hidden_worktrees` and `worktree_recent` in `muxy/settings.toml`
-(they list this Mac's projects) and commit.
 
 ### Shell
 
@@ -246,11 +234,10 @@ diff /tmp/before.txt /tmp/after.txt
 ```
 bootstrap.sh        curl | bash entry point
 install.sh          step runner
-Brewfile            CLI tools, fonts and apps (Yab is installed by install.sh)
+Brewfile            CLI tools, fonts and apps (Tab and Yab are installed by install.sh)
 zsh/                .zshrc and .zprofile
 git/                config and global ignore → ~/.config/git/
 mise/               global Node/pnpm/bun versions → ~/.config/mise/
-muxy/               Muxy settings, copied into ~/Library/Application Support/Muxy 2/
 yazi/               yazi theme (icons off) → ~/.config/yazi/
 macos/              system defaults and security hardening
 lib/utils.sh        logging, prompts, symlink-with-backup

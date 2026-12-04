@@ -14,18 +14,18 @@ source lib/utils.sh
 # Developer ID team that signs Yab (21st Labs Inc.)
 YAB_TEAM_ID=25UG4QYN9F
 
-STEPS="xcode homebrew packages dotfiles git ssh languages muxy macos"
+STEPS="xcode homebrew packages tab dotfiles git ssh languages macos"
 
 describe() {
   case $1 in
     xcode)     echo "Xcode Command Line Tools" ;;
     homebrew)  echo "Homebrew" ;;
     packages)  echo "CLI tools and apps from the Brewfile, plus Yab" ;;
+    tab)       echo "Tab, the terminal and agent workspace" ;;
     dotfiles)  echo "Link zsh, mise and yazi config into ~" ;;
     git)       echo "Git config, identity and GitHub login" ;;
     ssh)       echo "SSH key in the macOS keychain" ;;
     languages) echo "Node, pnpm and bun (mise)" ;;
-    muxy)      echo "Muxy settings" ;;
     macos)     echo "macOS defaults, security and software updates" ;;
   esac
 }
@@ -195,22 +195,41 @@ step_languages() {
   fi
 }
 
-# Muxy rewrites its settings files while running (window sizes, recent
-# projects), which would replace a symlink. So they're copied, and only when
-# missing: a new Mac gets this config, an existing one keeps its own.
-step_muxy() {
-  local dir="$HOME/Library/Application Support/Muxy 2" file
-  mkdir -p "$dir"
-  for file in settings.toml terminal.toml ghostty.conf server.toml; do
-    if [[ ! -e $dir/$file ]]; then
-      cp "muxy/$file" "$dir/$file"
-      ok "$file"
-    elif cmp -s "muxy/$file" "$dir/$file"; then
-      ok "$file"
-    else
-      info "$file: keeping this Mac's version (differs from muxy/$file)"
-    fi
-  done
+# Tab isn't on Homebrew. Install it from its update feed, checking the download's
+# checksum and signature; once installed it updates itself.
+TAB_FEED=https://github.com/hugocxl/tab/releases/latest/download/update.json
+TAB_TEAM_ID=JFMWLVS6WR
+
+step_tab() {
+  if [[ -d /Applications/Tab.app ]]; then
+    ok "Tab"
+    return
+  fi
+  install_tab || warn "Couldn't install Tab. Download it from https://github.com/hugocxl/tab/releases/latest"
+}
+
+install_tab() {
+  [[ $(uname -m) == arm64 ]] || { warn "Tab needs Apple silicon"; return 0; }
+  local feed url sha tmp mount
+  feed=$(curl -fsSL "$TAB_FEED") || return 1
+  url=$(plutil -extract platforms.macos-aarch64.url raw -o - - <<<"$feed") || return 1
+  sha=$(plutil -extract platforms.macos-aarch64.sha256 raw -o - - <<<"$feed") || return 1
+  tmp=$(mktemp -d)
+  curl -fsSL "$url" -o "$tmp/Tab.dmg" || return 1
+  if [[ $(shasum -a 256 "$tmp/Tab.dmg" | cut -d' ' -f1) != "$sha" ]]; then
+    warn "Tab download doesn't match its checksum"
+    return 1
+  fi
+  mount=$(mktemp -d)
+  hdiutil attach -nobrowse -quiet -mountpoint "$mount" "$tmp/Tab.dmg" || return 1
+  if codesign --verify --deep --strict "$mount/Tab.app" &&
+    [[ $(codesign -dv "$mount/Tab.app" 2>&1) == *"TeamIdentifier=$TAB_TEAM_ID"* ]]; then
+    ditto "$mount/Tab.app" /Applications/Tab.app
+  fi
+  hdiutil detach -quiet "$mount"
+  rm -rf "$tmp"
+  [[ -d /Applications/Tab.app ]] || return 1
+  ok "Tab installed"
 }
 
 step_macos() {

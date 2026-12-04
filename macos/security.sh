@@ -2,12 +2,13 @@
 # Security hardening that every new Mac should get. Safe to re-run.
 
 set -uo pipefail
+# shellcheck source=lib/utils.sh
 source "$(dirname "$0")/../lib/utils.sh"
 
 title "Security"
 
 # Touch ID for sudo. sudo_local survives macOS updates (unlike editing
-# /etc/pam.d/sudo). pam_reattach makes it work inside Muxy, whose shells run
+# /etc/pam.d/sudo). pam_reattach makes it work inside Tab and tmux, whose shells run
 # under a background server.
 sudo_local=/etc/pam.d/sudo_local
 reattach="$(brew_prefix)/lib/pam/pam_reattach.so"
@@ -21,7 +22,7 @@ write_sudo_local() {
 if grep -q pam_tid "$sudo_local" 2>/dev/null; then
   if [[ -f $reattach ]] && ! grep -q pam_reattach "$sudo_local"; then
     write_sudo_local
-    ok "Touch ID for sudo (now also inside Muxy)"
+    ok "Touch ID for sudo (now also inside Tab and tmux)"
   else
     ok "Touch ID for sudo"
   fi
