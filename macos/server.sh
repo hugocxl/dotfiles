@@ -11,6 +11,12 @@ SHARING_PANE="x-apple.systempreferences:com.apple.Sharing-Settings.extension"
 
 listening() { nc -z -G 2 127.0.0.1 "$1" &>/dev/null; }
 
+# start_daemon <label> <plist> — enable a system launch daemon and load it now
+start_daemon() {
+  sudo launchctl enable "system/$1"
+  sudo launchctl bootstrap system "$2" 2>/dev/null || sudo launchctl kickstart "system/$1" 2>/dev/null || true
+}
+
 # Open System Settings → Sharing and wait until the user has flipped the switch
 open_sharing() {
   open "$SHARING_PANE"
@@ -48,8 +54,10 @@ fi
 title "Remote Login"
 
 if ! listening 22; then
-  # Needs Full Disk Access for the terminal; fall back to the Sharing pane
-  sudo systemsetup -setremotelogin on &>/dev/null || true
+  # systemsetup needs Full Disk Access for the terminal; launchctl doesn't.
+  # The Sharing pane is the last resort.
+  sudo systemsetup -setremotelogin on &>/dev/null ||
+    start_daemon com.openssh.sshd /System/Library/LaunchDaemons/ssh.plist
   sleep 1
   listening 22 || open_sharing "Remote Login"
 fi
@@ -79,8 +87,13 @@ fi
 
 title "Screen Sharing"
 
-# macOS doesn't let a script turn it on (kickstart is blocked since 12.1)
-listening 5900 || open_sharing "Screen Sharing (allow only your user)"
+# kickstart can't turn it on since macOS 12.1, but enabling its launch daemon
+# still does (checked on macOS 27.3)
+if ! listening 5900; then
+  start_daemon com.apple.screensharing /System/Library/LaunchDaemons/com.apple.screensharing.plist
+  sleep 2
+  listening 5900 || open_sharing "Screen Sharing"
+fi
 if listening 5900; then ok "Screen Sharing"; else warn "Screen Sharing is still off"; fi
 info "From an Apple silicon Mac, connect in High Performance mode for a full-size screen"
 

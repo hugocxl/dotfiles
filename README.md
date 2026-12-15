@@ -242,9 +242,8 @@ Tailscale, SSH, Screen Sharing and Tab, including a MacBook with its lid closed:
 - **Power**: never sleeps on the charger, wakes for network access, no Low Power
   Mode. On a laptop, `pmset -a disablesleep 1` keeps it awake with the lid closed
   (undo with `sudo pmset -a disablesleep 0`).
-- **Remote Login and Screen Sharing**: turned on, or the Sharing pane opens for you
-  to flip them (macOS doesn't let a script turn Screen Sharing on). Optionally lets
-  your GitHub SSH keys log in.
+- **Remote Login and Screen Sharing**: turned on through their launch daemons (the
+  Sharing pane opens only if that fails). Optionally lets your GitHub SSH keys log in.
 - **Tailscale**: installs the app, opens it to sign in and launches it at login.
 - **Restarts**: offers to turn FileVault off and log in automatically, so the Mac
   comes back with Tailscale running after a power cut or an update. macOS updates
