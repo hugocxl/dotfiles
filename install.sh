@@ -45,10 +45,13 @@ step_xcode() {
   local flag=/tmp/.com.apple.dt.CommandLineTools.installondemand.in-progress label
   touch "$flag"
   label=$(softwareupdate -l 2>/dev/null | sed -n 's/^.*Label: \(Command Line Tools.*\)$/\1/p' | sort -V | tail -1)
-  rm -f "$flag"
+  # softwareupdate only offers the tools while the flag exists, so keep it until
+  # the install is over
   if [[ -n $label ]]; then
     sudo softwareupdate -i "$label"
+    rm -f "$flag"
   else
+    rm -f "$flag"
     xcode-select --install
     read -r -p "  Press Enter once the installer has finished. "
   fi

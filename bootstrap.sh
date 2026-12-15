@@ -16,13 +16,17 @@ if ! xcode-select -p &>/dev/null; then
   flag=/tmp/.com.apple.dt.CommandLineTools.installondemand.in-progress
   touch "$flag"
   label=$(softwareupdate -l 2>/dev/null | sed -n 's/^.*Label: \(Command Line Tools.*\)$/\1/p' | sort -V | tail -1)
-  rm -f "$flag"
+  # softwareupdate only offers the tools while the flag exists, so keep it until
+  # the install is over
   if [[ -n $label ]]; then
     sudo softwareupdate -i "$label"
+    rm -f "$flag"
   else
+    rm -f "$flag"
     xcode-select --install
     read -r -p "Press Enter once the installer has finished. " </dev/tty
   fi
+  xcode-select -p &>/dev/null || { echo "Command Line Tools are still missing" >&2; exit 1; }
 fi
 
 if [[ -d $DEST/.git ]]; then
