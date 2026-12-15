@@ -136,7 +136,7 @@ if [[ $(fdesetup status) == *"is On"* ]]; then
 fi
 
 # Auto-login needs both the user name and its encoded password in /etc/kcpassword.
-# sysadminctl exits 0 even when writing the password fails, so check the file.
+# System Settings writes both when you pick the user there.
 autologin_on() {
   [[ $(defaults read /Library/Preferences/com.apple.loginwindow autoLoginUser 2>/dev/null) == "$USER" ]] &&
     sudo test -f /etc/kcpassword
@@ -144,13 +144,16 @@ autologin_on() {
 if autologin_on; then
   ok "Logs in automatically as $USER"
 elif [[ $(fdesetup status) == *"is Off"* ]] && ask "Log in automatically as $USER at startup?" n; then
-  info "sysadminctl will ask for your login password"
-  sudo sysadminctl -autologin set -userName "$USER" -password - 2>/dev/null
+  # sysadminctl -autologin hangs or fails (SACSetAutoLoginPassword error 22) on
+  # macOS 27, so this one is a click in System Settings
+  open "x-apple.systempreferences:com.apple.Users-Groups-Settings.extension"
+  if [[ -t 0 && ${DOTFILES_YES:-0} != 1 ]]; then
+    read -r -p "  In Users & Groups, set \"Automatically log in as\" to $USER, then press Enter. "
+  fi
   if autologin_on; then
     ok "Logs in automatically as $USER"
   else
-    open "x-apple.systempreferences:com.apple.Users-Groups-Settings.extension"
-    warn "Couldn't set it. In Users & Groups, set \"Automatically log in as\" to $USER"
+    warn "Auto-login is off. Set it in System Settings → Users & Groups"
   fi
 fi
 

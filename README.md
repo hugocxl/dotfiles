@@ -115,7 +115,7 @@ The Default column is the answer used with `--yes` or when you just press Enter.
 | `macos` | Install pending macOS updates now? | N | Can restart the Mac. Run it last, or later |
 | `server` | Allow SSH logins with your GitHub keys? | Y | Adds the keys at `github.com/<you>.keys` to `~/.ssh/authorized_keys` |
 | `server` | Turn off FileVault so this Mac comes back by itself after a restart? | N | Only if FileVault is on. Decrypts in the background |
-| `server` | Log in automatically at startup? | N | Only once FileVault is off. Asks your login password |
+| `server` | Log in automatically at startup? | N | Only once FileVault is off. Opens Users & Groups, where you pick yourself under "Automatically log in as" (macOS 27 doesn't let a script set it) |
 
 ## After installing
 
