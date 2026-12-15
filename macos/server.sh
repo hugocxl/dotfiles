@@ -135,14 +135,22 @@ if [[ $(fdesetup status) == *"is On"* ]]; then
   fi
 fi
 
-if [[ $(sudo sysadminctl -autologin status 2>&1) == *"$USER"* ]]; then
+# Auto-login needs both the user name and its encoded password in /etc/kcpassword.
+# sysadminctl exits 0 even when writing the password fails, so check the file.
+autologin_on() {
+  [[ $(defaults read /Library/Preferences/com.apple.loginwindow autoLoginUser 2>/dev/null) == "$USER" ]] &&
+    sudo test -f /etc/kcpassword
+}
+if autologin_on; then
   ok "Logs in automatically as $USER"
 elif [[ $(fdesetup status) == *"is Off"* ]] && ask "Log in automatically as $USER at startup?" n; then
   info "sysadminctl will ask for your login password"
-  if sudo sysadminctl -autologin set -userName "$USER" -password -; then
+  sudo sysadminctl -autologin set -userName "$USER" -password - 2>/dev/null
+  if autologin_on; then
     ok "Logs in automatically as $USER"
   else
-    warn "Couldn't set it; use System Settings → Users & Groups → Automatically log in as"
+    open "x-apple.systempreferences:com.apple.Users-Groups-Settings.extension"
+    warn "Couldn't set it. In Users & Groups, set \"Automatically log in as\" to $USER"
   fi
 fi
 
@@ -160,10 +168,20 @@ title "Tab"
 tab=/Applications/Tab.app/Contents/MacOS/tab
 if [[ -x $tab ]]; then
   "$tab" integrations install &>/dev/null || true
-  if "$tab" server start &>/dev/null; then
+  # The server only starts from the desktop, where it can use the keychain, so
+  # open the app (this works over SSH too while the user is logged in) and
+  # open it at every login
+  open -a Tab
+  osascript -e 'tell application "System Events" to if not (exists login item "Tab") then make login item at end with properties {path:"/Applications/Tab.app", hidden:true}' &>/dev/null ||
+    info "Add Tab to System Settings → General → Login Items"
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    "$tab" server status &>/dev/null && break
+    sleep 2
+  done
+  if "$tab" server status &>/dev/null; then
     ok "Tab server running; add this Mac as a server in Tab's settings on your other Mac"
   else
-    warn "Couldn't start the Tab server. Open Tab once, then run: ./install.sh server"
+    warn "Tab's server isn't running yet. Open Tab on this Mac and grant what it asks"
   fi
 else
   warn "Tab isn't installed. Run: ./install.sh tab"
