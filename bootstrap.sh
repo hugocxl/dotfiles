@@ -15,9 +15,9 @@ if ! xcode-select -p &>/dev/null; then
   echo "==> Installing Xcode Command Line Tools (needed for git)"
   flag=/tmp/.com.apple.dt.CommandLineTools.installondemand.in-progress
   touch "$flag"
-  label=$(softwareupdate -l 2>/dev/null | sed -n 's/^.*Label: \(Command Line Tools.*\)$/\1/p' | sort -V | tail -1)
-  # softwareupdate only offers the tools while the flag exists, so keep it until
-  # the install is over
+  label=$(sudo softwareupdate -l 2>/dev/null | sed -n 's/^.*Label: \(Command Line Tools.*\)$/\1/p' | sort -V | tail -1)
+  # softwareupdate only offers the tools while the flag exists, and installs only
+  # what a root scan listed, so scan with sudo and keep the flag until it's done
   if [[ -n $label ]]; then
     sudo softwareupdate -i "$label"
     rm -f "$flag"
