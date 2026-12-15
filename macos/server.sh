@@ -1,0 +1,157 @@
+#!/usr/bin/env bash
+# Turn this Mac into an always-on remote host: awake with the lid closed,
+# reachable over SSH, Screen Sharing, Tailscale and Tab, and back by itself
+# after a restart. Opt-in: run it with `./install.sh server`. Safe to re-run.
+
+set -uo pipefail
+# shellcheck source=lib/utils.sh
+source "$(dirname "$0")/../lib/utils.sh"
+
+SHARING_PANE="x-apple.systempreferences:com.apple.Sharing-Settings.extension"
+
+listening() { nc -z -G 2 127.0.0.1 "$1" &>/dev/null; }
+
+# Open System Settings → Sharing and wait until the user has flipped the switch
+open_sharing() {
+  open "$SHARING_PANE"
+  if [[ -t 0 && ${DOTFILES_YES:-0} != 1 ]]; then
+    read -r -p "  Turn on $1 in System Settings → General → Sharing, then press Enter. "
+  else
+    warn "Turn on $1 in System Settings → General → Sharing"
+  fi
+}
+
+###############################################################################
+# Power                                                                       #
+###############################################################################
+
+title "Power"
+
+# On the charger: never sleep, keep the network up, wake for network access
+sudo pmset -c sleep 0 displaysleep 2 disksleep 0 powernap 0 standby 0 \
+  tcpkeepalive 1 womp 1 ttyskeepawake 1
+sudo pmset -a lowpowermode 0 2>/dev/null
+ok "Never sleeps on the charger"
+
+if [[ $(pmset -g batt) == *InternalBattery* ]]; then
+  # A laptop sleeps when its lid closes, whatever the settings above say
+  sudo pmset -a disablesleep 1
+  ok "Stays awake with the lid closed"
+  info "Cap the battery at 80%: System Settings → Battery → Charging ⓘ → Charge Limit"
+  info "Keep it on a hard surface, or standing, so it can shed heat with the lid closed"
+fi
+
+###############################################################################
+# Remote Login (SSH)                                                          #
+###############################################################################
+
+title "Remote Login"
+
+if ! listening 22; then
+  # Needs Full Disk Access for the terminal; fall back to the Sharing pane
+  sudo systemsetup -setremotelogin on &>/dev/null || true
+  sleep 1
+  listening 22 || open_sharing "Remote Login"
+fi
+if listening 22; then ok "Remote Login"; else warn "Remote Login is still off"; fi
+
+# Let every Mac whose key is on GitHub log in here
+if has gh && gh auth status &>/dev/null && ask "Allow SSH logins with your GitHub keys?"; then
+  user=$(gh api user --jq .login 2>/dev/null || true)
+  keys=$(curl -fsSL "https://github.com/$user.keys" 2>/dev/null || true)
+  auth="$HOME/.ssh/authorized_keys"
+  mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
+  touch "$auth" && chmod 600 "$auth"
+  added=0
+  while IFS= read -r key; do
+    [[ -n $key ]] || continue
+    if ! grep -qF "$(echo "$key" | cut -d' ' -f2)" "$auth"; then
+      echo "$key" >>"$auth"
+      added=$((added + 1))
+    fi
+  done <<<"$keys"
+  ok "GitHub keys of $user can log in ($added added)"
+fi
+
+###############################################################################
+# Screen Sharing                                                              #
+###############################################################################
+
+title "Screen Sharing"
+
+# macOS doesn't let a script turn it on (kickstart is blocked since 12.1)
+listening 5900 || open_sharing "Screen Sharing (allow only your user)"
+if listening 5900; then ok "Screen Sharing"; else warn "Screen Sharing is still off"; fi
+info "From an Apple silicon Mac, connect in High Performance mode for a full-size screen"
+
+###############################################################################
+# Tailscale                                                                   #
+###############################################################################
+
+title "Tailscale"
+
+if [[ ! -d /Applications/Tailscale.app ]]; then
+  brew install --cask tailscale-app || warn "Couldn't install Tailscale"
+fi
+if [[ -d /Applications/Tailscale.app ]]; then
+  ts=/Applications/Tailscale.app/Contents/MacOS/Tailscale
+  if "$ts" status &>/dev/null; then
+    ok "Tailscale connected as $("$ts" status --json 2>/dev/null | plutil -extract Self.HostName raw -o - - 2>/dev/null)"
+  else
+    open -a Tailscale
+    info "Sign in to Tailscale from its menu bar icon"
+  fi
+  # Start at login, which auto-login turns into "start at boot"
+  osascript -e 'tell application "System Events" to if not (exists login item "Tailscale") then make login item at end with properties {path:"/Applications/Tailscale.app", hidden:true}' &>/dev/null ||
+    info "Turn on Tailscale → Settings → Launch at login"
+  info "Turn off key expiry for this Mac in the Tailscale admin console (Machines → … → Disable key expiry)"
+fi
+
+###############################################################################
+# Coming back after a restart                                                 #
+###############################################################################
+
+title "Restarts"
+
+# With FileVault on, a restart stops at the unlock screen, before Tailscale runs
+if [[ $(fdesetup status) == *"is On"* ]]; then
+  if ask "Turn off FileVault so this Mac comes back by itself after a restart?" n; then
+    sudo fdesetup disable && ok "FileVault is decrypting in the background"
+  else
+    info "FileVault stays on: after a restart, someone has to unlock this Mac"
+  fi
+fi
+
+if [[ $(sudo sysadminctl -autologin status 2>&1) == *"$USER"* ]]; then
+  ok "Logs in automatically as $USER"
+elif [[ $(fdesetup status) == *"is Off"* ]] && ask "Log in automatically as $USER at startup?" n; then
+  info "sysadminctl will ask for your login password"
+  if sudo sysadminctl -autologin set -userName "$USER" -password -; then
+    ok "Logs in automatically as $USER"
+  else
+    warn "Couldn't set it; use System Settings → Users & Groups → Automatically log in as"
+  fi
+fi
+
+# Download macOS updates but install them by hand, so the Mac doesn't restart
+# on its own; security responses still install automatically
+sudo defaults write /Library/Preferences/com.apple.SoftwareUpdate AutomaticallyInstallMacOSUpdates -bool false
+ok "macOS updates download but wait for you to install them"
+
+###############################################################################
+# Tab                                                                         #
+###############################################################################
+
+title "Tab"
+
+tab=/Applications/Tab.app/Contents/MacOS/tab
+if [[ -x $tab ]]; then
+  "$tab" integrations install &>/dev/null || true
+  if "$tab" server start &>/dev/null; then
+    ok "Tab server running; add this Mac as a server in Tab's settings on your other Mac"
+  else
+    warn "Couldn't start the Tab server. Open Tab once, then run: ./install.sh server"
+  fi
+else
+  warn "Tab isn't installed. Run: ./install.sh tab"
+fi

@@ -4,6 +4,7 @@
 #
 #   ./install.sh               run every step
 #   ./install.sh git ssh       run only some steps
+#   ./install.sh server        set up an always-on remote host (opt-in)
 #   ./install.sh --yes         accept every default, no questions
 #   ./install.sh --list        list the steps
 
@@ -15,6 +16,8 @@ source lib/utils.sh
 YAB_TEAM_ID=25UG4QYN9F
 
 STEPS="xcode homebrew packages tab dotfiles git ssh languages macos"
+# Run only when named, e.g. ./install.sh server
+OPTIONAL_STEPS="server"
 
 describe() {
   case $1 in
@@ -27,6 +30,7 @@ describe() {
     ssh)       echo "SSH key in the macOS keychain" ;;
     languages) echo "Node, pnpm and bun (mise)" ;;
     macos)     echo "macOS defaults, security and software updates" ;;
+    server)    echo "Always-on remote host: lid-closed, SSH, Screen Sharing, Tailscale (opt-in)" ;;
   esac
 }
 
@@ -240,6 +244,10 @@ install_tab() {
   ok "Tab installed"
 }
 
+step_server() {
+  bash macos/server.sh
+}
+
 step_macos() {
   if ask "Apply the macOS defaults in macos/defaults.sh?"; then
     bash macos/defaults.sh
@@ -255,7 +263,7 @@ step_macos() {
 # --- Main --------------------------------------------------------------------
 
 usage() {
-  sed -n '2,9s/^# \{0,1\}//p' "$0"
+  sed -n '2,10s/^# \{0,1\}//p' "$0"
   exit "${1:-0}"
 }
 
@@ -265,12 +273,12 @@ while (($#)); do
     -y | --yes) export DOTFILES_YES=1 ;;
     -h | --help) usage ;;
     -l | --list)
-      for step in $STEPS; do printf '  %-10s %s\n' "$step" "$(describe "$step")"; done
+      for step in $STEPS $OPTIONAL_STEPS; do printf '  %-10s %s\n' "$step" "$(describe "$step")"; done
       exit 0
       ;;
     -*) usage 1 ;;
     *)
-      [[ " $STEPS " == *" $1 "* ]] || die "Unknown step '$1'. See --list."
+      [[ " $STEPS $OPTIONAL_STEPS " == *" $1 "* ]] || die "Unknown step '$1'. See --list."
       selected="$selected $1"
       ;;
   esac

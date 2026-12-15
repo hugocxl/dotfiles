@@ -11,6 +11,7 @@ and the same command keeps an existing one in sync. Tested on macOS 27 (Apple si
 - [Customizing](#customizing)
 - [Undoing changes](#undoing-changes)
 - [Troubleshooting](#troubleshooting)
+- [Remote host](#remote-host)
 
 ## Set up a new Mac
 
@@ -91,6 +92,7 @@ running it again is safe.
 | `ssh` | Creates `~/.ssh/id_ed25519`, stores its passphrase in the keychain, sets git to sign commits with it, uploads it to GitHub for both login and signing |
 | `languages` | Installs Node LTS, pnpm and bun with mise |
 | `macos` | Applies [`macos/defaults.sh`](macos/defaults.sh) and [`macos/security.sh`](macos/security.sh), offers pending macOS updates |
+| `server` | Opt-in, never part of a plain `./install.sh`. Applies [`macos/server.sh`](macos/server.sh): makes this Mac an always-on remote host. See [Remote host](#remote-host) |
 
 ## What it asks you
 
@@ -111,6 +113,9 @@ The Default column is the answer used with `--yes` or when you just press Enter.
 | `macos` | Turn on the firewall? | Y | Includes stealth mode |
 | `macos` | Require your password immediately after the screen locks? | Y | Asks your login password again. Skipped with `--yes` |
 | `macos` | Install pending macOS updates now? | N | Can restart the Mac. Run it last, or later |
+| `server` | Allow SSH logins with your GitHub keys? | Y | Adds the keys at `github.com/<you>.keys` to `~/.ssh/authorized_keys` |
+| `server` | Turn off FileVault so this Mac comes back by itself after a restart? | N | Only if FileVault is on. Decrypts in the background |
+| `server` | Log in automatically at startup? | N | Only once FileVault is off. Asks your login password |
 
 ## After installing
 
@@ -229,6 +234,33 @@ diff /tmp/before.txt /tmp/after.txt
   popup, then run `./install.sh` again.
 - **Running it twice**: always safe. Steps that are already done print ✓ and move on.
 
+## Remote host
+
+`./install.sh server` turns a Mac into a host you use from another one, over
+Tailscale, SSH, Screen Sharing and Tab, including a MacBook with its lid closed:
+
+- **Power**: never sleeps on the charger, wakes for network access, no Low Power
+  Mode. On a laptop, `pmset -a disablesleep 1` keeps it awake with the lid closed
+  (undo with `sudo pmset -a disablesleep 0`).
+- **Remote Login and Screen Sharing**: turned on, or the Sharing pane opens for you
+  to flip them (macOS doesn't let a script turn Screen Sharing on). Optionally lets
+  your GitHub SSH keys log in.
+- **Tailscale**: installs the app, opens it to sign in and launches it at login.
+- **Restarts**: offers to turn FileVault off and log in automatically, so the Mac
+  comes back with Tailscale running after a power cut or an update. macOS updates
+  download but wait for you to install them.
+- **Tab**: starts its server, so another Mac can add this one in Tab's settings.
+
+By hand afterwards:
+
+1. **Charge limit** (laptops): System Settings → Battery → Charging ⓘ → 80%.
+   Third-party limiters (AlDente, batt) don't work on macOS 27.
+2. **Tailscale key expiry**: turn it off for this Mac in the admin console.
+3. **Screen Sharing**: from an Apple silicon Mac, connect in High Performance mode to
+   get a full-size virtual screen with no display attached.
+4. Keep a closed laptop on a hard surface or standing, so it can shed heat. A
+   fanless MacBook Air slows down under long heavy loads.
+
 ## Layout
 
 ```
@@ -239,6 +271,6 @@ zsh/                .zshrc and .zprofile
 git/                config and global ignore → ~/.config/git/
 mise/               global Node/pnpm/bun versions → ~/.config/mise/
 yazi/               yazi theme (icons off) → ~/.config/yazi/
-macos/              system defaults and security hardening
+macos/              system defaults, security hardening, remote host (server.sh)
 lib/utils.sh        logging, prompts, symlink-with-backup
 ```
